@@ -72,7 +72,6 @@ class Config {
   smtp: any;
   session: any;
   rules: any;
-  auth: any;
   plugins: any;
 
   static load_file( config_path, name ) {
@@ -207,17 +206,6 @@ class Config {
 
     this.session = _.merge(session_defaults, opts.session);
 
-
-    // ### Auth
-    const auth_defaults = {
-      local: {
-        enabled: true,
-      },
-      providers: [],
-    };
-
-    this.auth = _.merge(auth_defaults, opts.auth);
-    
 
     // ### Rules
     const rules_defaults = {

@@ -155,7 +155,19 @@ OAmonServer.prototype.start = function (started_cb) {
             plugins,
             function (plugin, next) {
               if (plugin && typeof plugin.applyServer === 'function') {
-                return plugin.applyServer({ alerts: alerts, mongoose: Mongoose, nconf: nconf, logger: logger }, next);
+                var callbackCalled = false;
+                try {
+                  return plugin.applyServer(
+                    { alerts: alerts, mongoose: Mongoose, nconf: nconf, logger: logger },
+                    function (err) {
+                      callbackCalled = true;
+                      next(err);
+                    }
+                  );
+                } catch (error) {
+                  if (callbackCalled) throw error;
+                  return next(error);
+                }
               }
               next(null);
             },

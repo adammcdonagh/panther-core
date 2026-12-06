@@ -78,6 +78,16 @@ block content
               #admin-integrations-content
                 include admin/integrations
 
+      .info.marginbottom15.development
+        .card.card-generic
+          .inner
+            a(name="console_fields")
+            .title Console Fields
+            .content
+              .help Setup extra console fields on top of the defaults. You rules can then populate fields specific to your events.
+              #admin-fields-content
+                include admin/fields
+
     each section in config.consoleAdminSections || []
       .info.marginbottom15.plugin-admin-section(class=section.className)
         .card.card-generic

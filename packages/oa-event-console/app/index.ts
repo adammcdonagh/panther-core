@@ -21,8 +21,8 @@ if (argv.c) {
 if (argv.config) {
   config_file = argv.config;
 }
-if (process.env.OA_CONSOLE_CONFIG_FILE) {
-  config_file = process.env.OA_CONSOLE_CONFIG_FILE;
+if (process.env.OA_CONFIG_FILE) {
+  config_file = process.env.OA_CONFIG_FILE;
 }
 if (config_file == null) {
   config_file = 'config.yml';
@@ -56,8 +56,6 @@ const pug = require('pug');
 const { statSync } = require('fs');
 const mkdirp = require('mkdirp');
 const listEndpoints = require('express-list-endpoints');
-const passport = require('passport');
-const { User } = require('./model/user');
 
 // Logging to file
 //EventLogger.add_file Path.logs + '/all.log'
@@ -77,73 +75,17 @@ const loadConfiguredPlugins = function (pluginEntries) {
     });
 };
 
-const ensureAuthConfig = function (consoleConfig) {
-  if (!consoleConfig.auth || typeof consoleConfig.auth !== 'object') {
-    consoleConfig.auth = {};
-  }
-
-  if (!consoleConfig.auth.local || typeof consoleConfig.auth.local !== 'object') {
-    consoleConfig.auth.local = {};
-  }
-
-  if (consoleConfig.auth.local.enabled == null) {
-    consoleConfig.auth.local.enabled = true;
-  }
-
-  if (!Array.isArray(consoleConfig.auth.providers)) {
-    consoleConfig.auth.providers = [];
-  }
-
-  return consoleConfig.auth;
+const registerConsoleAdminSection = function (consoleConfig, section) {
+  if (!consoleConfig.consoleAdminSections) consoleConfig.consoleAdminSections = [];
+  consoleConfig.consoleAdminSections.push(section);
 };
 
-const registerAuthProvider = function (consoleConfig, provider) {
-  if (!provider || typeof provider !== 'object') {
-    throw new Error('Auth provider must be an object');
-  }
-
-  const auth = ensureAuthConfig(consoleConfig);
-  const nextProvider = {
-    id: provider.id || provider.name || provider.label,
-    label: provider.label || provider.name || provider.id,
-    url: provider.url,
-    className: provider.className || '',
-  };
-
-  if (!nextProvider.id) {
-    throw new Error('Auth provider must define id, name, or label');
-  }
-  if (!nextProvider.url) {
-    throw new Error('Auth provider must define url');
-  }
-
-  const existingIndex = auth.providers.findIndex(existing => existing.id === nextProvider.id);
-  if (existingIndex >= 0) {
-    auth.providers[existingIndex] = { ...auth.providers[existingIndex], ...nextProvider };
-  } else {
-    auth.providers.push(nextProvider);
-  }
-
-  return nextProvider;
-};
-
-const setLocalAuthEnabled = function (consoleConfig, enabled) {
-  const auth = ensureAuthConfig(consoleConfig);
-  auth.local.enabled = enabled !== false;
-  return auth.local.enabled;
-};
-
-const registerConsoleAdminSection = function (section) {
-  if (!config.consoleAdminSections) config.consoleAdminSections = [];
-  config.consoleAdminSections.push(section);
-};
-
-const renderPluginAdminSection = function (section) {
+const renderPluginAdminSection = function (consoleConfig, section) {
   if (!section.template) return section;
   const rendered = {
     ...section,
     html: pug.renderFile(section.template, {
-      config,
+      config: consoleConfig,
       ...(section.locals || {}),
       filters: { raw: text => text },
     }),
@@ -154,8 +96,6 @@ const renderPluginAdminSection = function (section) {
 };
 
 const applyConsolePlugins = function (plugins, consoleConfig, extraContext = {}) {
-  ensureAuthConfig(consoleConfig);
-
   for (const plugin of plugins) {
     if (plugin && typeof plugin.applyConsole === 'function') {
       plugin.applyConsole({
@@ -164,35 +104,10 @@ const applyConsolePlugins = function (plugins, consoleConfig, extraContext = {})
         config: consoleConfig,
         logger,
         registerAdminSection(section) {
-          registerConsoleAdminSection(renderPluginAdminSection({ ...section, plugin: plugin.name }));
-        },
-        registerAuthProvider(provider) {
-          return registerAuthProvider(consoleConfig, provider);
-        },
-        setLocalAuthEnabled(enabled) {
-          return setLocalAuthEnabled(consoleConfig, enabled);
-        },
-        ...extraContext,
-      });
-    }
-  }
-};
-
-const applyConsoleAuthPlugins = function (plugins, consoleConfig, extraContext = {}) {
-  ensureAuthConfig(consoleConfig);
-
-  for (const plugin of plugins) {
-    if (plugin && typeof plugin.applyConsoleAuth === 'function') {
-      plugin.applyConsoleAuth({
-        config: consoleConfig,
-        logger,
-        passport,
-        User,
-        registerAuthProvider(provider) {
-          return registerAuthProvider(consoleConfig, provider);
-        },
-        setLocalAuthEnabled(enabled) {
-          return setLocalAuthEnabled(consoleConfig, enabled);
+          registerConsoleAdminSection(
+            consoleConfig,
+            renderPluginAdminSection(consoleConfig, { ...section, plugin: plugin.name })
+          );
         },
         ...extraContext,
       });
@@ -263,17 +178,6 @@ const start = function (startup_cb) {
     // Setup the app and add socketio
     const express = new ExpressApp({ config });
 
-    try {
-      applyConsoleAuthPlugins(plugins, config, {
-        app: express.app,
-        express,
-        Field,
-        SocketIO,
-      });
-    } catch (pluginError) {
-      return startup_cb(pluginError);
-    }
-
     const sio = SocketIO.create(express);
 
     // Rules changes should emit reloads out to socket clients
@@ -319,9 +223,6 @@ const start = function (startup_cb) {
 module.exports.start = start;
 module.exports.app;
 module.exports._internal = {
-  ensureAuthConfig,
-  registerAuthProvider,
-  setLocalAuthEnabled,
+  loadConfiguredPlugins,
   applyConsolePlugins,
-  applyConsoleAuthPlugins,
 };

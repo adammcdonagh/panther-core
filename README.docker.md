@@ -58,6 +58,4 @@ ADMIN_EMAIL=me@my.domain
 
 ## Plugin extensions
 
-For plugin hook documentation and service config examples, see [PLUGIN_EXTENSIONS.md](/PLUGIN_EXTENSIONS.md).
-
-For pre-built Docker images, the console and server containers now support runtime plugin installation with `PANTHER_PLUGIN_INSTALL`, which accepts a JSON array of npm install targets. This is the recommended way to add third-party plugins to stock DockerHub images without rebuilding them.
+Build custom images with pinned plugins as described in [README.plugins.md](README.plugins.md). Plugins are not installed at container startup.

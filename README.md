@@ -42,7 +42,7 @@ Panther's user documentation is available at [**openanswers.github.io/panther-do
 
 # Plugin Extensions
 
-Repository-level plugin development and deployment guidance is documented in [PLUGIN_EXTENSIONS.md](/PLUGIN_EXTENSIONS.md). That guide covers the backend and frontend hook points, the recommended `panther-*` plugin naming convention, and the supported installation paths for both source builds and pre-built Docker images.
+See [README.plugins.md](README.plugins.md) for plugin development and build-time installation.
 
 # Getting Started
 
