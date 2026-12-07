@@ -64,15 +64,37 @@ npm ci
 npm run build
 ```
 
-A Git dependency can instead be specified with an immutable commit SHA; keep
-the resulting lockfile. Prefer published packages or tarballs containing their
-compiled runtime files: the Docker builder uses `npm ci --ignore-scripts`.
-Make plugin configuration and any required config files available to the
-service as well.
+To include a Git plugin in Docker images, run the following from the Panther
+repository root. Replace the URL and `<commit-sha>` with the plugin repository
+and its full commit SHA:
 
-For Docker, build from the same source tree and lockfile using
-`npm run build:docker`. The builder installs the locked dependencies, and the
-service images copy their installed dependencies from it. Configure each
-service to load the installed package as above. Rebuild the images whenever
-plugin dependencies change; no repositories are cloned or packages installed
-when a container starts.
+```sh
+npm install --workspace=oa-event-console --save-exact 'git+https://github.com/example/panther-example-plugin.git#<commit-sha>'
+npm install --workspace=oa-event-server --save-exact 'git+https://github.com/example/panther-example-plugin.git#<commit-sha>'
+git diff -- packages/oa-event-console/package.json packages/oa-event-server/package.json package-lock.json
+npm run build:docker
+```
+
+Only add the dependency to the service workspaces that use it. Commit the
+changed service manifests and root lockfile in your deployment's source tree.
+The existing Dockerfiles use those files: the builder installs the locked
+dependencies, and the console and server images copy the installed packages.
+There is no need to add the repository URL to a Dockerfile. The build produces
+local `event-console` and `event-server` images; it does not modify pre-built
+Docker Hub images.
+
+Configure each service to load the plugin by its npm package name, as shown
+above, and make any plugin configuration files available to the container.
+Rebuild the images when plugin dependencies change. Containers do not download
+or install plugins at startup.
+
+Git dependencies are useful during development. For production, prefer a
+reviewed, versioned package or tarball from a trusted source, and include it
+in the image at build time. Only install plugins and dependencies you trust:
+installing packages can execute their scripts, and loaded plugins run with the
+service's permissions. Pinning a commit does not establish that it is safe.
+
+The Docker builder runs `npm ci --ignore-scripts`, so do not rely on install
+scripts to compile the plugin inside the image. Its installed package must
+already contain any compiled files it needs. The build needs access to the
+Git repository; do not put credentials in the repository URL or Dockerfile.
