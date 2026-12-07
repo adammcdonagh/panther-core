@@ -59,6 +59,7 @@ exports.MonitorServer = Class('MonitorServer', {
     endpoint: { is: 'rw', init: server_config.DeltaPort() },
     mandatoryColumns: { is: 'rw' },
     allowedColumns: { is: 'rw' },
+    pluginColumns: { is: 'rw', init: function () { return []; } },
     listeningSocket: { is: 'rw' },
     serverRules: { is: 'rw' },
     serverRulesFile: { is: 'rw', init: server_config.RulesFile() },
@@ -341,6 +342,11 @@ exports.MonitorServer = Class('MonitorServer', {
       // summary included in $set, duplicating would error so remove it
       delete operation.$setOnInsert.summary;
       delete operation.$setOnInsert.last_occurrence;
+      this.getPluginColumns().forEach(function (column) {
+        if (Object.prototype.hasOwnProperty.call(operation.$set, column)) {
+          delete operation.$setOnInsert[column];
+        }
+      });
       operation.$setOnInsert.first_occurrence = time_now;
 
       if (lodashSize(processed_event.matches.global) > 0 || lodashSize(processed_event.matches.group) > 0) {
@@ -355,7 +361,7 @@ exports.MonitorServer = Class('MonitorServer', {
             logger.info('E11000 caught and updated ', query, update);
             return this.Alerts.findAndModify(query, [], update);
           } else {
-            return e;
+            throw e;
           }
         });
     },
@@ -390,13 +396,17 @@ exports.MonitorServer = Class('MonitorServer', {
       // Allow the newly arrived event to set the following fields
       var self = this;
       var time_now = new Date();
+      var pluginFields = {};
+      this.getPluginColumns().forEach(function (column) {
+        if (fields[column] !== undefined) pluginFields[column] = fields[column];
+      });
       return {
-        $set: {
+        $set: Object.assign({
           state_change: time_now,
           last_occurrence: fields.last_occurrence || time_now,
           alert_key: fields.alert_key || '',
           summary: fields.summary || '',
-        },
+        }, pluginFields),
         // newly arrived event also increments the tally
         $inc: { tally: self.increment_tally_by(fields) },
       };

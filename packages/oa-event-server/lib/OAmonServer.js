@@ -197,6 +197,7 @@ OAmonServer.prototype.start = function (started_cb) {
           Alerts: Alerts,
           mandatoryColumns: self.alerts.getMandatoryColumns(),
           allowedColumns: self.alerts.getAllColumns(),
+          pluginColumns: self.alerts.getPluginColumns(),
           endpoint: server_config.DeltaPort(),
         });
 

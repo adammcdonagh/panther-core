@@ -55,6 +55,7 @@ var AlertsLoader = (exports.AlertsLoader = Class('AlertsLoader', {
     columns: Joose.I.Object,
     allColumnNames: Joose.I.Array,
     mandatoryColumnNames: Joose.I.Array,
+    pluginColumnNames: Joose.I.Array,
   },
 
   methods: {
@@ -101,6 +102,48 @@ var AlertsLoader = (exports.AlertsLoader = Class('AlertsLoader', {
       debug('Mandatory columns', this.mandatoryColumnNames.join(', '));
       debug('All columns', this.allColumnNames.join(', '));
       if (cb) cb(null);
+    },
+    addColumnDefinitions: function (definitions) {
+      var self = this;
+      definitions.forEach(function (defn) {
+        var coldef = new ColumnDefinition(defn);
+        if (self.columns[coldef.getName()] != undefined) {
+          logger.warn('Duplicate column definition for { name: ' + coldef.getName() + ' }');
+          return;
+        }
+        self.columns[coldef.getName()] = coldef;
+        self.allColumnNames.push(coldef.getName());
+        self.pluginColumnNames.push(coldef.getName());
+        if (coldef.isMandatory()) self.mandatoryColumnNames.push(coldef.getName());
+      });
+    },
+    getPluginColumns: function () {
+      return this.pluginColumnNames;
+    },
+    migrateColumnDefinitions: function (definitions, cb) {
+      var async = require('async');
+      var collection = mongoose.connection.collection('alerts');
+      var tasks = [];
+
+      definitions.forEach(function (definition) {
+        if (definition.idx || definition.uniq) {
+          tasks.push(function (done) {
+            var index = {};
+            index[definition.name] = 1;
+            collection.createIndex(index, definition.uniq ? { unique: true } : {}, done);
+          });
+        }
+        if (definition.default !== undefined) {
+          tasks.push(function (done) {
+            var query = {};
+            var update = { $set: {} };
+            query[definition.name] = { $exists: false };
+            update.$set[definition.name] = definition.default;
+            collection.updateMany(query, update, done);
+          });
+        }
+      });
+      async.series(tasks, cb);
     },
     getMandatoryColumns: function () {
       return this.mandatoryColumnNames;

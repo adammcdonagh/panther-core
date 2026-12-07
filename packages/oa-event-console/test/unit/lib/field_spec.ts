@@ -78,6 +78,22 @@ describe('Unit::EventConsole::lib::field', function() {
     });
   });
 
+  describe('plugin fields', function() {
+    afterEach(function() {
+      Field.initClass();
+    });
+
+    it('adds plugin fields to the default grid without replacing existing definitions', function() {
+      Field.extend({
+        node: { name: 'node', label: 'Replacement' },
+        environment: { name: 'environment', label: 'Environment', type: 'String', size: 80 }
+      }, ['node', 'environment']);
+      expect(Field.definition.node.label).to.equal('Node name');
+      expect(Field.w2_default_fields.filter((name: string) => name === 'node')).to.have.lengthOf(1);
+      expect(Field.w2ColumnDefinition.map((column: any) => column.field)).to.include('environment');
+    });
+  });
+
   describe('to_yaml / to_yaml_obj', function() {
     it('to_yaml_obj returns the definition object', function() {
       const f = new Field();

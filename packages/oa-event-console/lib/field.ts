@@ -353,6 +353,25 @@ class Field {
     })();
   }
 
+  static extend(extraDefinition, extraDefaultFields) {
+    for (const name in extraDefinition) {
+      if (this.definition[name]) {
+        logger.warn(`Plugin tried to redefine existing field [${name}] - skipped`);
+      } else {
+        this.definition[name] = extraDefinition[name];
+      }
+    }
+
+    for (const fieldName of extraDefaultFields) {
+      if (!this.w2_fields.includes(fieldName)) {
+        this.w2_default_fields.push(fieldName);
+        this.w2_fields.push(fieldName);
+      }
+    }
+
+    this.w2ColumnDefinition = this.w2BuildColumnDefinition(this.w2_default_fields);
+  }
+
   static list() {
     return _.keys(this.definition);
   }

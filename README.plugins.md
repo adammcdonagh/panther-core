@@ -47,9 +47,13 @@ An admin section can contain `id`, `title`, `help`, `containerId`, `html`, or
 
 `applyServer` runs after alert definitions are loaded and before the alert
 schema is registered. It receives `alerts`, `mongoose`, `nconf`, and `logger`,
-and must call its callback with any error. Database migrations should use the
-existing `migrate-mongo` mechanism; plugin-specific schema extensions and SSO
-are not part of this framework.
+and must call its callback with any error. Plugins can use
+`alerts.addColumnDefinitions(columns)` to register alert columns and
+`alerts.migrateColumnDefinitions(columns, callback)` to create indexes and
+backfill missing values. Migration errors prevent startup. Console plugins can
+use `Field.extend(definitions, defaultFields)` to register grid fields.
+Other database migrations should use the existing `migrate-mongo` mechanism;
+SSO is not part of this framework.
 
 ## Install at build time
 
@@ -80,8 +84,7 @@ changed service manifests and root lockfile in your deployment's source tree.
 The existing Dockerfiles use those files: the builder installs the locked
 dependencies, and the console and server images copy the installed packages.
 There is no need to add the repository URL to a Dockerfile. The build produces
-local `event-console` and `event-server` images; it does not modify pre-built
-Docker Hub images.
+local `event-console` and `event-server` images.
 
 Configure each service to load the plugin by its npm package name, as shown
 above, and make any plugin configuration files available to the container.
@@ -90,11 +93,8 @@ or install plugins at startup.
 
 Git dependencies are useful during development. For production, prefer a
 reviewed, versioned package or tarball from a trusted source, and include it
-in the image at build time. Only install plugins and dependencies you trust:
-installing packages can execute their scripts, and loaded plugins run with the
-service's permissions. Pinning a commit does not establish that it is safe.
+in the image at build time.
 
 The Docker builder runs `npm ci --ignore-scripts`, so do not rely on install
 scripts to compile the plugin inside the image. Its installed package must
-already contain any compiled files it needs. The build needs access to the
-Git repository; do not put credentials in the repository URL or Dockerfile.
+already contain any compiled files it needs.

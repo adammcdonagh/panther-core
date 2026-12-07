@@ -96,6 +96,35 @@ describe('AlertsLoader', function () {
     });
   });
 
+  describe('plugin columns', function () {
+    it('adds definitions without replacing existing columns', function () {
+      const loader = new AlertsLoader({ definitionsFile: write_defs([{ name: 'node', type: 'String', priority: 'M' }]) });
+      loader.setup();
+      loader.addColumnDefinitions([
+        { name: 'node', type: 'Number', priority: 'C' },
+        { name: 'environment', type: 'String', priority: 'C', idx: true, default: '' },
+      ]);
+      expect(loader.getAllColumns()).to.eql(['node', 'environment']);
+      expect(loader.getPluginColumns()).to.eql(['environment']);
+      expect(loader.constructMongooseSchema().node.type).to.equal(String);
+      expect(loader.constructMongooseSchema().environment).to.eql({ type: String, default: '', index: true });
+    });
+
+    it('backfills missing values and propagates migration errors', function (done) {
+      const createIndex = sinon.stub().callsArgWith(2, null);
+      const updateMany = sinon.stub().callsArgWith(2, new Error('backfill failed'));
+      const collection = sinon.stub(mongoose.connection, 'collection').returns({ createIndex, updateMany });
+      const loader = new AlertsLoader();
+      loader.migrateColumnDefinitions([{ name: 'environment', idx: true, default: '' }], function (err: any) {
+        collection.restore();
+        expect(createIndex.calledOnceWith({ environment: 1 }, {})).to.equal(true);
+        expect(updateMany.calledOnceWith({ environment: { $exists: false } }, { $set: { environment: '' } })).to.equal(true);
+        expect(err.message).to.equal('backfill failed');
+        done();
+      });
+    });
+  });
+
   describe('accessors', function () {
     let loader: any;
 

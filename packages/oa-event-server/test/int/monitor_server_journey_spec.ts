@@ -63,6 +63,7 @@ describe('[integration] MonitorServer event ingest journey', function () {
     const { AlertsLoader } = require('../../lib/alerts_loader');
     const loader = new AlertsLoader({ definitionsFile: defs_file });
     loader.setup();
+    loader.addColumnDefinitions([{ name: 'environment', type: 'String', priority: 'C', default: '' }]);
 
     await new Promise<void>((resolve, reject) => {
       loader.registerAlertsSchema(mongoose.connection.db, (err: any, model: any) => {
@@ -91,6 +92,7 @@ describe('[integration] MonitorServer event ingest journey', function () {
       Alerts: Alert,
       endpoint: 0,
       mandatoryColumns: ['identifier', 'node', 'summary', 'severity'],
+      pluginColumns: ['environment'],
       allowedColumns: [
         'identifier',
         'node',
@@ -100,6 +102,7 @@ describe('[integration] MonitorServer event ingest journey', function () {
         'first_occurrence',
         'state_change',
         'tally',
+        'environment',
       ],
     });
     ms.setServerRules(rules);
@@ -162,6 +165,31 @@ describe('[integration] MonitorServer event ingest journey', function () {
     // hash during processing (see event_rules.ts / Event.generate). The
     // alert ends up in mongo under the hashed identifier, NOT the one we
     // sent in. The processed identifier is returned on result.event.
+    it('inserts and updates plugin columns without resetting omitted values', function (done) {
+      const ms = make_ms();
+      const event = {
+        mode: 'insert',
+        fields: { identifier: 'plugin:3:test', node: 'plugin-host', summary: 'plugin', severity: 3, environment: 'dev' },
+      };
+      ms.insertevent(event, function (err: any) {
+        if (err) return done(err);
+        ms.insertevent({ ...event, fields: { ...event.fields, environment: 'prod' } }, function (updateErr: any) {
+          if (updateErr) return done(updateErr);
+          const { environment, ...fields } = event.fields;
+          ms.insertevent({ ...event, fields }, async function (lastErr: any) {
+            try {
+              if (lastErr) return done(lastErr);
+              const stored = await Alert.findOne({ node: 'plugin-host' }).lean();
+              expect(stored.environment).to.equal('prod');
+              done();
+            } catch (e) {
+              done(e);
+            }
+          });
+        });
+      });
+    });
+
     it('upserts a new event into alerts and calls back with "inserted"', function (done) {
       const ms = make_ms();
       ms.insertevent(
